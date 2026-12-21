@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-commerce API — Mock Demo</title>
+<meta name="description" content="Mock demo of an Express, Sequelize and MySQL e-commerce REST API with sample categories, products and tags.">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#18202e;--muted:#5b6779;--accent:#4f46e5;--accent2:#eef2ff;--line:#dfe3ee;--warn:#fff7e6;--warn-line:#e8a317;--ok:#0f7a4d;--low:#b45309;--code:#111827}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:var(--accent)}:focus-visible{outline:3px solid #f59e0b;outline-offset:2px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 18px 48px}
+.banner{background:var(--warn);border:2px solid var(--warn-line);border-radius:12px;padding:14px 16px;font-weight:650;margin-bottom:20px}
+header h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.1em 0}.sub{color:var(--muted);max-width:72ch}
+.controls,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:18px 0;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.controls{display:grid;grid-template-columns:2fr 1fr auto;gap:14px;align-items:end}
+label{font-weight:650;display:block;margin-bottom:6px}input,select,button{font:inherit}
+input,select{width:100%;padding:10px 12px;border:1px solid #b9c1d3;border-radius:9px;background:#fff;color:var(--ink)}
+button{cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:10px 14px;border-radius:9px;font-weight:650}
+button.secondary{background:#fff;color:var(--accent)}button:hover{filter:brightness(1.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.product{border:1px solid var(--line);border-radius:12px;padding:15px;background:#fbfcff}.product h3{margin:.2em 0 .4em}
+.price{font-size:1.25rem;font-weight:800}.muted{color:var(--muted);font-size:.93rem}
+.tag{display:inline-block;background:var(--accent2);color:#3730a3;border-radius:999px;padding:2px 9px;margin:3px 3px 0 0;font-size:.82rem;font-weight:650}
+.stock-ok{color:var(--ok);font-weight:700}.stock-low{color:var(--low);font-weight:700}
+.endpoints{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.endpoints button{background:#fff;color:var(--ink);border-color:#b9c1d3;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem}
+.endpoints button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+pre{background:var(--code);color:#e5e7eb;border-radius:12px;padding:16px;overflow:auto;max-height:520px;font-size:.88rem;line-height:1.5}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{background:#f1f4fa}
+.stats{display:flex;flex-wrap:wrap;gap:10px}.stat{background:var(--accent2);border-radius:10px;padding:8px 13px;font-weight:700}
+footer{color:var(--muted);margin-top:28px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:700px){.controls{grid-template-columns:1fr}table{font-size:.9rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="banner" role="note">⚠ Mock demo — sample data only. The original is an Express/Sequelize/MySQL REST API.</div>
+<header>
+<p class="muted">Backend portfolio project · Interactive mock</p>
+<h1>E-commerce API</h1>
+<p class="sub">Explore a sample catalog and preview the JSON shapes returned by the original REST endpoints. Nothing here connects to a server or database — all data lives in this page.</p>
+<p><a href="https://github.com/Letmego1st/E-commerce">View the original repository on GitHub →</a></p>
+<div class="stats" id="stats" aria-label="Catalog summary"></div>
+</header>
+
+<main>
+<section class="controls" aria-labelledby="browse-heading">
+<div><h2 id="browse-heading" class="sr">Browse products</h2>
+<label for="search">Search products or tags</label>
+<input id="search" type="search" placeholder="Try “hoodie” or “sale”" autocomplete="off"></div>
+<div><label for="category">Category</label><select id="category"><option value="">All categories</option></select></div>
+<button type="button" id="reset" class="secondary">Reset filters</button>
+</section>
+
+<section class="card" aria-labelledby="products-heading">
+<h2 id="products-heading">Products</h2>
+<p id="result-count" class="muted" aria-live="polite"></p>
+<div id="products" class="grid"></div>
+<p id="empty" class="muted" hidden>No products match those filters. Try clearing the search.</p>
+</section>
+
+<section class="card" aria-labelledby="categories-heading">
+<h2 id="categories-heading">Categories &amp; tags</h2>
+<div style="overflow:auto"><table>
+<thead><tr><th scope="col">Category</th><th scope="col">Products</th><th scope="col">Tags in use</th></tr></thead>
+<tbody id="category-rows"></tbody>
+</table></div>
+</section>
+
+<section class="card" aria-labelledby="api-heading">
+<h2 id="api-heading">API explorer</h2>
+<p class="muted">Pick an endpoint to see a formatted sample response generated from the mock data above. For <code>GET /api/products/:id</code>, the first visible product is used.</p>
+<div class="endpoints" role="group" aria-label="Sample API endpoints">
+<button type="button" data-endpoint="categories" aria-pressed="true">GET /api/categories</button>
+<button type="button" data-endpoint="products" aria-pressed="false">GET /api/products</button>
+<button type="button" data-endpoint="product" aria-pressed="false">GET /api/products/:id</button>
+<button type="button" data-endpoint="tags" aria-pressed="false">GET /api/tags</button>
+</div>
+<p id="endpoint-label" class="muted" aria-live="polite"></p>
+<pre id="json" tabindex="0" aria-label="Sample JSON response"></pre>
+</section>
+</main>
+<footer>Mock demo with invented sample data. See the <a href="https://github.com/Letmego1st/E-commerce">original E-commerce repository</a> for the Express / Sequelize / MySQL implementation.</footer>
+</div>
+
+<script>
+"use strict";
+const categories=[
+ {id:1,category_name:"Apparel"},
+ {id:2,category_name:"Home & Living"},
+ {id:3,category_name:"Electronics"},
+ {id:4,category_name:"Fitness"}
+];
+const tags=[
+ {id:1,tag_name:"new"},{id:2,tag_name:"sale"},{id:3,tag_name:"eco"},
+ {id:4,tag_name:"best-seller"},{id:5,tag_name:"limited"},{id:6,tag_name:"gift"}
+];
+const products=[
+ {id:1,product_name:"Organic Cotton Hoodie",price:59.99,stock:42,category_id:1,tag_ids:[1,3,4]},
+ {id:2,product_name:"Trail Running Shoes",price:119.00,stock:18,category_id:4,tag_ids:[4]},
+ {id:3,product_name:"Ceramic Pour-Over Set",price:44.50,stock:7,category_id:2,tag_ids:[6]},
+ {id:4,product_name:"Noise-Cancelling Headphones",price:189.99,stock:25,category_id:3,tag_ids:[4,6]},
+ {id:5,product_name:"Recycled Yoga Mat",price:38.00,stock:60,category_id:4,tag_ids:[3,2]},
+ {id:6,product_name:"Linen Throw Blanket",price:72.25,stock:12,category_id:2,tag_ids:[1,6]},
+ {id:7,product_name:"Wireless Desk Lamp",price:54.95,stock:31,category_id:3,tag_ids:[1,2]},
+ {id:8,product_name:"Graphic Tee — Mountain",price:28.00,stock:5,category_id:1,tag_ids:[2,5]},
+ {id:9,product_name:"Insulated Steel Bottle",price:24.99,stock:88,category_id:4,tag_ids:[3,4]},
+ {id:10,product_name:"Smart Plug (2-Pack)",price:34.99,stock:47,category_id:3,tag_ids:[2]}
+];
+const catName=id=>categories.find(c=>c.id===id).category_name;
+const tagName=id=>tags.find(t=>t.id===id).tag_name;
+const money=n=>"$"+n.toFixed(2);
+const $=id=>document.getElementById(id);
+let activeEndpoint="categories";
+
+function productView(p){
+ return {id:p.id,product_name:p.product_name,price:p.price.toFixed(2),stock:p.stock,
+  category_id:p.category_id,category:{id:p.category_id,category_name:catName(p.category_id)},
+  tags:p.tag_ids.map(id=>({id,tag_name:tagName(id)}))};
+}
+function visibleProducts(){
+ const q=$("search").value.trim().toLowerCase(), cat=$("category").value;
+ return products.filter(p=>{
+  const hay=(p.product_name+" "+catName(p.category_id)+" "+p.tag_ids.map(tagName).join(" ")).toLowerCase();
+  return (!cat||String(p.category_id)===cat)&&(!q||hay.includes(q));
+ });
+}
+function renderStats(){
+ const el=$("stats"); el.replaceChildren();
+ [[categories.length+" categories"],[products.length+" products"],[tags.length+" tags"],
+  [products.reduce((s,p)=>s+p.stock,0)+" items in stock"]].forEach(([text])=>{
+   const s=document.createElement("span"); s.className="stat"; s.textContent=text; el.append(s);
+  });
+}
+function renderProducts(){
+ const list=visibleProducts(), box=$("products"); box.replaceChildren();
+ $("result-count").textContent=list.length+" of "+products.length+" products shown.";
+ $("empty").hidden=list.length!==0;
+ list.forEach(p=>{
+  const card=document.createElement("article"); card.className="product";
+  const h=document.createElement("h3"); h.textContent=p.product_name;
+  const price=document.createElement("p"); price.className="price"; price.textContent=money(p.price);
+  const meta=document.createElement("p"); meta.className="muted";
+  meta.textContent=catName(p.category_id)+" · Product #"+p.id;
+  const stock=document.createElement("p");
+  stock.className=p.stock<=10?"stock-low":"stock-ok";
+  stock.textContent=p.stock<=10?"Low stock — "+p.stock+" left":"In stock — "+p.stock+" available";
+  const tagWrap=document.createElement("p");
+  p.tag_ids.forEach(id=>{const t=document.createElement("span");t.className="tag";t.textContent=tagName(id);tagWrap.append(t);});
+  card.append(h,price,meta,stock,tagWrap); box.append(card);
+ });
+ renderJson();
+}
+function renderCategoryTable(){
+ const body=$("category-rows"); body.replaceChildren();
+ categories.forEach(c=>{
+  const inCat=products.filter(p=>p.category_id===c.id);
+  const used=[...new Set(inCat.flatMap(p=>p.tag_ids))].map(tagName).join(", ")||"—";
+  const tr=document.createElement("tr");
+  [c.category_name,String(inCat.length),used].forEach(v=>{
+   const td=document.createElement("td"); td.textContent=v; tr.append(td);
+  });
+  body.append(tr);
+ });
+}
+function sampleResponse(kind){
+ if(kind==="categories") return {route:"GET /api/categories",
+  data:categories.map(c=>({...c,products:products.filter(p=>p.category_id===c.id)
+   .map(p=>({id:p.id,product_name:p.product_name,price:p.price.toFixed(2),stock:p.stock,category_id:p.category_id}))}))};
+ if(kind==="products") return {route:"GET /api/products",data:visibleProducts().map(productView)};
+ if(kind==="product"){
+  const p=visibleProducts()[0]||products[0];
+  return {route:"GET /api/products/"+p.id,data:productView(p)};
+ }
+ return {route:"GET /api/tags",data:tags.map(t=>({...t,
+  products:products.filter(p=>p.tag_ids.includes(t.id))
+   .map(p=>({id:p.id,product_name:p.product_name,price:p.price.toFixed(2),stock:p.stock,category_id:p.category_id}))}))};
+}
+function renderJson(){
+ const r=sampleResponse(activeEndpoint);
+ $("endpoint-label").textContent="Sample response for "+r.route+" (mock data, not a live request).";
+ $("json").textContent=JSON.stringify(r.data,null,2);
+}
+categories.forEach(c=>{
+ const o=document.createElement("option"); o.value=String(c.id); o.textContent=c.category_name;
+ $("category").append(o);
+});
+$("search").addEventListener("input",renderProducts);
+$("category").addEventListener("change",renderProducts);
+$("reset").addEventListener("click",()=>{$("search").value="";$("category").value="";renderProducts();$("search").focus();});
+document.querySelectorAll("[data-endpoint]").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  activeEndpoint=btn.dataset.endpoint;
+  document.querySelectorAll("[data-endpoint]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+  renderJson();
+ });
+});
+renderStats(); renderCategoryTable(); renderProducts();
+</script>
+</body>
+</html>
